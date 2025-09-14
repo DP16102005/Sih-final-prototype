@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ARGO Float Trajectories</title>
+  <!-- CesiumJS assets -->
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Cesium.js"></script>
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+  <style>
+    /* Ensure the container fills the available space */
+    html, body, #cesiumContainer {
+      width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div id="cesiumContainer"></div>
+  <script>
+    // Set the access token
+    Cesium.Ion.defaultAccessToken = '{{ CESIUM_TOKEN }}';
+
+    // Initialize the Cesium Viewer
+    const viewer = new Cesium.Viewer('cesiumContainer', {
+      terrainProvider: Cesium.createWorldTerrain(),
+      // Use a less cluttered timeline and animation widget for this PoC
+      animation: false,
+      timeline: false,
+      geocoder: false,
+      homeButton: false,
+      sceneModePicker: false,
+      baseLayerPicker: false,
+      navigationHelpButton: false,
+    });
+
+    // Data will be injected here by the Python script
+    const floatData = '{{ FLOAT_DATA_JSON }}';
+
+    // Use a try-catch block to handle potential JSON parsing errors
+    try {
+      const trajectories = JSON.parse(floatData);
+      const entities = [];
+
+      Object.keys(trajectories).forEach(platform_id => {
+        const trajectory = trajectories[platform_id];
+        // Ensure there are at least two points to draw a line
+        if (trajectory && trajectory.length > 1) {
+          const positions = trajectory.flatMap(p => [p.lon, p.lat, 0]); // Z-coordinate is 0 (sea level)
+
+          const entity = viewer.entities.add({
+            name: `Float ${platform_id}`,
+            description: `<h3>Trajectory for ARGO float ${platform_id}</h3><p>${trajectory.length} profiles shown.</p>`,
+            polyline: {
+              positions: Cesium.Cartesian3.fromDegreesArray(positions),
+              width: 2,
+              // Use a random color for each float path for better visibility
+              material: Cesium.Color.fromRandom({ alpha: 0.9 }),
+              clampToGround: true,
+            },
+          });
+          entities.push(entity);
+        }
+      });
+      
+      // Zoom to the collective bounds of all created trajectories
+      if (entities.length > 0) {
+        viewer.zoomTo(entities);
+      }
+
+    } catch (e) {
+      console.error("Error parsing or processing float data for Cesium:", e);
+    }
+  </script>
+</body>
+</html>
